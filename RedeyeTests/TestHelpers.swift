@@ -126,6 +126,8 @@ final class FakeHelperService: HelperRegistering {
     /// How many of the next `register()` calls fail, leaving `status` unchanged, like right after
     /// unregistering while Background Task Management catches up.
     var failingRegisters = 0
+    /// Runs on every `register()` and `unregister()`, after the call, e.g. to change `status` later.
+    var afterCall: (() -> Void)?
     /// "register" and "unregister", in order.
     private(set) var calls: [String] = []
 
@@ -136,11 +138,13 @@ final class FakeHelperService: HelperRegistering {
             throw NSError(domain: "SMAppServiceErrorDomain", code: 1)
         }
         status = statusAfterRegister
+        afterCall?()
     }
 
     func unregister() async throws {
         calls.append("unregister")
         status = .notRegistered
+        afterCall?()
     }
 }
 

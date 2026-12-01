@@ -7,10 +7,10 @@ import Foundation
 // back off: when the app asks, when the app's connection drops (quit, crash, force-kill), when the
 // helper starts (after a reboot or a helper crash) and when launchd stops it.
 
-/// Only Redeye itself may connect.
+/// Only Redeye itself may connect (the Debug app for the Debug helper).
 /// TODO: once releases are Developer ID signed, also require the team: `anchor apple generic and
 /// certificate leaf[subject.OU] = "<TEAM_ID>"`.
-let clientRequirement = #"identifier "com.kevin.redeye""#
+let clientRequirement = "identifier \"\(appBundleIdentifier)\""
 
 /// How long to stay running with no connections before exiting. launchd relaunches on demand.
 let idleExitDelay: TimeInterval = 10

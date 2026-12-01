@@ -49,7 +49,7 @@ See [DEVELOPING.md](DEVELOPING.md) for project details.
 | Yellow sun | Stay Awake: your Mac won't sleep on its own, but closing the lid still sleeps it |
 | Red sun | Stay Awake (Ignore Lid): your Mac won't sleep at all, even with the lid closed |
 
-The first time you use Stay Awake (Ignore Lid), Redeye asks you to turn it on in System Settings > General > Login Items & Extensions. That lets its small helper run as administrator, which macOS requires to stop lid-close sleep.
+The first time you use Stay Awake (Ignore Lid), Redeye asks you to turn it on in System Settings > General > Login Items & Extensions. That lets its small helper run as administrator, which macOS requires to stop lid-close sleep. Keep only one copy of Redeye on your Mac: a second copy (say, an old one in Downloads) can keep the helper from starting.
 
 ### From the terminal
 
