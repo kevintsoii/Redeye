@@ -7,11 +7,13 @@ final class LidSleepHelperTests: XCTestCase {
     private lazy var service = FakeHelperService()
     private lazy var connection = FakeHelperConnection()
     private lazy var defaults = makeTestDefaults(for: self)
+    private var otherCopies: [URL] = []
     private lazy var helper = LidSleepHelper(
         service: service,
         connection: connection,
         defaults: defaults,
         helperHash: { "current" },
+        otherCopies: { [unowned self] in otherCopies },
         replyTimeout: 0.05,
         registerRetryDelay: 0.01
     )
@@ -65,6 +67,73 @@ final class LidSleepHelperTests: XCTestCase {
         XCTAssertEqual(service.calls, ["unregister", "register"])
         XCTAssertEqual(connection.sent, [true, true])
         XCTAssertEqual(connection.resets, 2)
+    }
+
+    /// launchd finds the helper by bundle ID, so a second copy of Redeye can make it run the wrong
+    /// helper, which the system refuses to start. Re-registering can't fix that, so say what to do.
+    func testHelperThatNeverStartsNamesOtherCopiesOfRedeye() throws {
+        defaults.set("current", forKey: LidSleepHelper.registeredHashKey)
+        connection.answers = [.silent, .silent]
+        otherCopies = [URL(fileURLWithPath: "/Users/someone/Downloads/Redeye.app")]
+        let result = try XCTUnwrap(disableSleep())
+        XCTAssertThrowsError(try result.get()) { error in
+            guard case LidSleepError.otherCopies(let urls) = error else { return XCTFail("\(error)") }
+            XCTAssertEqual(urls, otherCopies)
+            XCTAssertTrue(error.localizedDescription.contains("/Users/someone/Downloads/Redeye.app"))
+        }
+    }
+
+    /// When launchd refuses the helper, macOS asks for approval again. Say that, not "didn't start".
+    func testHelperThatNeverStartsAndNeedsApprovalAgainSaysSo() throws {
+        defaults.set("current", forKey: LidSleepHelper.registeredHashKey)
+        connection.answers = [.silent, .silent]
+        otherCopies = [URL(fileURLWithPath: "/Users/someone/Downloads/Redeye.app")]
+        service.afterCall = { [unowned self] in
+            // launchd refuses the re-registered helper and macOS withdraws the approval meanwhile.
+            if service.calls.last == "register" {
+                DispatchQueue.main.async { self.service.status = .requiresApproval }
+            }
+        }
+        let result = try XCTUnwrap(disableSleep())
+        XCTAssertThrowsError(try result.get()) { error in
+            guard case LidSleepError.needsApproval = error else { return XCTFail("\(error)") }
+        }
+    }
+
+    func testOtherCopiesNeverIncludesThisCopy() {
+        let this = Bundle.main.bundleURL.resolvingSymlinksInPath().standardizedFileURL
+        XCTAssertFalse(LidSleepHelper.otherCopies().contains(this))
+    }
+
+    // MARK: - Debug and Release are separate apps
+
+    /// Debug and Release builds used to share a bundle ID and helper label, so launchd could start
+    /// the other build's helper and the system refused it. Each build now has its own.
+    func testBuildHasItsOwnIdentity() throws {
+        let bundleID = try XCTUnwrap(Bundle.main.bundleIdentifier)
+        #if DEBUG
+        XCTAssertEqual(bundleID, "com.kevin.redeye.debug")
+        #else
+        XCTAssertEqual(bundleID, "com.kevin.redeye")
+        #endif
+        XCTAssertEqual(appBundleIdentifier, bundleID)
+        XCTAssertEqual(helperMachServiceName, "\(bundleID).helper")
+    }
+
+    func testEmbeddedLaunchdPlistMatchesThisBuild() throws {
+        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/Library/LaunchDaemons/\(LidSleepHelper.plistName)")
+        let plist = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: Any], "missing \(url.path)")
+        XCTAssertEqual(plist["Label"] as? String, helperMachServiceName)
+        XCTAssertEqual((plist["MachServices"] as? [String: Bool])?.keys.sorted(), [helperMachServiceName])
+        XCTAssertEqual(plist["AssociatedBundleIdentifiers"] as? [String], [appBundleIdentifier])
+        XCTAssertEqual(plist["BundleProgram"] as? String, "Contents/MacOS/RedeyeHelper")
+    }
+
+    func testEmbeddedHelperHasTheMatchingBundleID() throws {
+        // The helper derives its Mach service name and allowed client from its own bundle ID.
+        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/RedeyeHelper")
+        let info = try XCTUnwrap(CFBundleCopyInfoDictionaryForURL(url as CFURL) as? [String: Any])
+        XCTAssertEqual(info["CFBundleIdentifier"] as? String, helperMachServiceName)
     }
 
     /// Right after unregistering, `register()` fails until Background Task Management catches up.

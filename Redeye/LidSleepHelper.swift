@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Security
 import ServiceManagement
 
@@ -15,6 +15,9 @@ enum LidSleepError: LocalizedError {
     case needsApproval
     case helperMissing
     case failed(String)
+    /// Another copy of Redeye with the same bundle ID. launchd picks the helper by bundle ID, so it
+    /// can run that copy's helper, which the system then refuses to start.
+    case otherCopies([URL])
 
     var errorDescription: String? {
         switch self {
@@ -24,6 +27,10 @@ enum LidSleepError: LocalizedError {
             "Redeye's helper is missing. Try downloading Redeye again."
         case .failed(let reason):
             "Redeye's helper failed: \(reason)"
+        case .otherCopies(let urls):
+            "Another copy of Redeye is on this Mac, and macOS is mixing it up with this one: "
+                + urls.map(\.path).joined(separator: ", ")
+                + ". Delete the other copy (and empty the Trash if it's there), then try again."
         }
     }
 }
@@ -63,6 +70,7 @@ final class LidSleepHelper: SleepDisabling {
     private let defaults: UserDefaults
     private let bundle: Bundle
     private let helperHash: () -> String?
+    private let otherCopies: () -> [URL]
     private let replyTimeout: TimeInterval
     /// How often, and how far apart, to try registering again right after unregistering.
     private let registerRetries = 10
@@ -81,6 +89,7 @@ final class LidSleepHelper: SleepDisabling {
         defaults: UserDefaults = .standard,
         bundle: Bundle = .main,
         helperHash: (() -> String?)? = nil,
+        otherCopies: (() -> [URL])? = nil,
         replyTimeout: TimeInterval = LidSleepHelper.replyTimeout,
         registerRetryDelay: TimeInterval = 0.5
     ) {
@@ -90,6 +99,7 @@ final class LidSleepHelper: SleepDisabling {
         self.defaults = defaults
         self.bundle = bundle
         self.helperHash = helperHash ?? { LidSleepHelper.helperCodeHash(in: bundle) }
+        self.otherCopies = otherCopies ?? { LidSleepHelper.otherCopies(of: bundle) }
         self.replyTimeout = replyTimeout
         connection.onConnectionLost = { [weak self] in
             guard let self else { return }
@@ -130,7 +140,7 @@ final class LidSleepHelper: SleepDisabling {
             guard let error else { return completion(nil) }
             // Drop the request so it can't take effect late. The helper turns sleep back on.
             connection.reset()
-            guard retry else { return completion(error) }
+            guard retry else { return completion(explainFailure(error)) }
             NSLog("Redeye: helper didn't answer (\(error.localizedDescription)), registering it again")
             reregister { [weak self] error in
                 guard let self, id == request else { return }
@@ -143,6 +153,15 @@ final class LidSleepHelper: SleepDisabling {
         Timer.scheduledTimer(withTimeInterval: replyTimeout, repeats: false) { _ in
             MainActor.assumeIsolated { finish(LidSleepError.failed("it didn't start.")) }
         }
+    }
+
+    /// Why the helper still won't start after registering it again, as precisely as Redeye can tell.
+    /// When launchd refuses a helper build, macOS replaces its Login Items entry with one the user
+    /// has to allow again (ad-hoc signed builds only; Developer ID builds keep their approval).
+    private func explainFailure(_ error: Error) -> Error {
+        if service.status == .requiresApproval { return LidSleepError.needsApproval }
+        let copies = otherCopies()
+        return copies.isEmpty ? error : LidSleepError.otherCopies(copies)
     }
 
     /// Registers the helper the first time (macOS then asks the user to approve it in System Settings),
@@ -235,6 +254,15 @@ final class LidSleepHelper: SleepDisabling {
               let hash = (info as? [String: Any])?[kSecCodeInfoUnique as String] as? Data
         else { return nil }
         return hash.map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Other copies of this app (same bundle ID) that LaunchServices knows about and that still exist.
+    static func otherCopies(of bundle: Bundle = .main) -> [URL] {
+        guard let id = bundle.bundleIdentifier else { return [] }
+        let this = bundle.bundleURL.resolvingSymlinksInPath().standardizedFileURL
+        return NSWorkspace.shared.urlsForApplications(withBundleIdentifier: id)
+            .map { $0.resolvingSymlinksInPath().standardizedFileURL }
+            .filter { $0 != this && FileManager.default.fileExists(atPath: $0.path) }
     }
 
     static func openLoginItemsSettings() {

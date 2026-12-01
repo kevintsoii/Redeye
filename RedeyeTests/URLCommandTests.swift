@@ -56,7 +56,16 @@ final class URLCommandTests: XCTestCase {
     func testAppRegistersScheme() throws {
         let types = try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]])
         let schemes = types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }
-        XCTAssertEqual(schemes, [URLCommand.scheme])
+        XCTAssertEqual(schemes.count, 1)
+        XCTAssertTrue(URLCommand.schemes.contains(schemes[0]))
+        // Debug builds are a separate app, so they must not take over Release's redeye:// URLs.
+        let isDebugApp = Bundle.main.bundleIdentifier?.hasSuffix(".debug") == true
+        XCTAssertEqual(schemes[0], isDebugApp ? "redeye-debug" : "redeye")
+    }
+
+    func testDebugSchemeWorksToo() {
+        XCTAssertEqual(command("redeye-debug://activate?lid=1"), .activate(lidClosed: true))
+        XCTAssertEqual(command("REDEYE://toggle"), .toggle)
     }
 
     private func command(_ string: String) -> URLCommand? {

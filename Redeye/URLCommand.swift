@@ -23,10 +23,12 @@ enum URLCommand: Equatable {
     case deactivate
     case toggle
 
-    static let scheme = "redeye"
+    /// `redeye`, plus `redeye-debug` for Debug builds (`REDEYE_URL_SCHEME`), which are a separate app
+    /// so URLs never launch a Debug copy by mistake.
+    static let schemes: Set<String> = ["redeye", "redeye-debug"]
 
     init?(url: URL) {
-        guard url.scheme?.lowercased() == Self.scheme,
+        guard let scheme = url.scheme?.lowercased(), Self.schemes.contains(scheme),
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false)
         else { return nil }
 

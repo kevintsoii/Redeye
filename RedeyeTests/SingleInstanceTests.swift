@@ -20,6 +20,11 @@ final class SingleInstanceTests: XCTestCase {
         XCTAssertTrue(SingleInstance.otherInstances(of: nil).isEmpty)
     }
 
+    func testDebugAndReleaseCountAsTheSameApp() {
+        XCTAssertEqual(SingleInstance.siblingBundleIDs(of: "com.kevin.redeye"), ["com.kevin.redeye", "com.kevin.redeye.debug"])
+        XCTAssertEqual(SingleInstance.siblingBundleIDs(of: "com.kevin.redeye.debug"), ["com.kevin.redeye", "com.kevin.redeye.debug"])
+    }
+
     func testNeverQuitsUnderTests() {
         XCTAssertFalse(SingleInstance.shouldQuit(environment: ["XCTestConfigurationFilePath": "/tmp/x"]))
     }

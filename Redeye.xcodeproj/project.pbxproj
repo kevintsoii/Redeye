@@ -28,7 +28,6 @@
 		A10000000000000000000037 /* HelperProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000033 /* HelperProtocol.swift */; };
 		A10000000000000000000038 /* HelperProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000033 /* HelperProtocol.swift */; };
 		A10000000000000000000039 /* RedeyeHelper in Embed Helper */ = {isa = PBXBuildFile; fileRef = A10000000000000000000030 /* RedeyeHelper */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
-		A1000000000000000000003A /* com.kevin.redeye.helper.plist in Embed Launch Daemon */ = {isa = PBXBuildFile; fileRef = A10000000000000000000032 /* com.kevin.redeye.helper.plist */; };
 		A10000000000000000000046 /* HelperSleepState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000045 /* HelperSleepState.swift */; };
 		A10000000000000000000047 /* HelperSleepState.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000045 /* HelperSleepState.swift */; };
 /* End PBXBuildFile section */
@@ -45,23 +44,12 @@
 			name = "Embed Helper";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		A1000000000000000000003C /* Embed Launch Daemon */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = Contents/Library/LaunchDaemons;
-			dstSubfolderSpec = 1;
-			files = (
-				A1000000000000000000003A /* com.kevin.redeye.helper.plist in Embed Launch Daemon */,
-			);
-			name = "Embed Launch Daemon";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000030 /* RedeyeHelper */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = RedeyeHelper; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000031 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
-		A10000000000000000000032 /* com.kevin.redeye.helper.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = com.kevin.redeye.helper.plist; sourceTree = "<group>"; };
+		A10000000000000000000032 /* launchd.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = launchd.plist; sourceTree = "<group>"; };
 		A10000000000000000000045 /* HelperSleepState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelperSleepState.swift; sourceTree = "<group>"; };
 		A10000000000000000000033 /* HelperProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelperProtocol.swift; sourceTree = "<group>"; };
 		A1000000000000000000000A /* Redeye.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Redeye.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -144,7 +132,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000031 /* main.swift */,
-				A10000000000000000000032 /* com.kevin.redeye.helper.plist */,
+				A10000000000000000000032 /* launchd.plist */,
 			);
 			path = RedeyeHelper;
 			sourceTree = "<group>";
@@ -285,6 +273,31 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		A1000000000000000000003C /* Embed Launch Daemon */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 0;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/RedeyeHelper/launchd.plist",
+			);
+			name = "Embed Launch Daemon";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Library/LaunchDaemons/$(REDEYE_BUNDLE_ID).helper.plist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The helper's launchd plist, with this build's bundle ID filled in. Debug builds are a\n# separate app (com.kevin.redeye.debug) with their own helper, so they never clash with Release.\nset -eu\nmkdir -p \"$(dirname \"$SCRIPT_OUTPUT_FILE_0\")\"\nsed \"s/@REDEYE_BUNDLE_ID@/$REDEYE_BUNDLE_ID/g\" \"$SCRIPT_INPUT_FILE_0\" > \"$SCRIPT_OUTPUT_FILE_0\"\nplutil -lint -s \"$SCRIPT_OUTPUT_FILE_0\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		A10000000000000000000010 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -390,6 +403,8 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				REDEYE_BUNDLE_ID = com.kevin.redeye.debug;
+				REDEYE_URL_SCHEME = "redeye-debug";
 			};
 			name = Debug;
 		};
@@ -447,6 +462,8 @@
 				SDKROOT = macosx;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
+				REDEYE_BUNDLE_ID = com.kevin.redeye;
+				REDEYE_URL_SCHEME = redeye;
 			};
 			name = Release;
 		};
@@ -471,7 +488,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kevin.redeye;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(REDEYE_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -502,7 +519,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kevin.redeye;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(REDEYE_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -523,7 +540,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kevin.redeye.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(REDEYE_BUNDLE_ID).tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -544,7 +561,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 1.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kevin.redeye.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(REDEYE_BUNDLE_ID).tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -565,7 +582,7 @@
 				MARKETING_VERSION = 1.1.0;
 				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kevin.redeye.helper;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(REDEYE_BUNDLE_ID).helper";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -585,7 +602,7 @@
 				MARKETING_VERSION = 1.1.0;
 				CREATE_INFOPLIST_SECTION_IN_BINARY = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = com.kevin.redeye.helper;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(REDEYE_BUNDLE_ID).helper";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;

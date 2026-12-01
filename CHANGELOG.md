@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Fixed
 
 - Stay Awake (Ignore Lid) sometimes did nothing after an update.
+- When the Ignore Lid helper can't start because macOS wants it allowed again, Redeye now says so and offers to open System Settings, instead of saying the helper failed.
+- If another copy of Redeye on your Mac keeps the helper from starting, the error now says where that copy is.
 
 ## [1.1.0] - 2026-10-28
 
